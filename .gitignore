@@ -1,0 +1,6 @@
+*.so
+*.o
+*.a
+__pycache__/
+*.pyc
+*.lock

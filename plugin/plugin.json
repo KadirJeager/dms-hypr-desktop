@@ -1,0 +1,20 @@
+{
+    "id": "hyprDesktop",
+    "name": "Hypr Desktop",
+    "description": "Floating desktop workflow for Hyprland: Show Desktop bar button, window snapping (halves/quarters & drag preview), linked resize, live Alt+Tab switcher, window overview, titlebar context menu, persistent window size and dock minimize",
+    "version": "1.0.0",
+    "author": "KadirJeager",
+    "type": "composite",
+    "capabilities": ["daemon", "dankbar-widget", "ipc"],
+    "icon": "desktop_windows",
+    "components": {
+        "daemon": "./HyprDesktopDaemon.qml",
+        "widget": "./ShowDesktopWidget.qml"
+    },
+    "settings": "./Settings.qml",
+    "requires_dms": ">=2.2.0",
+    "dependencies": ["hyprpm", "jq"],
+    "compositors": ["hyprland"],
+    "distro": ["any"],
+    "permissions": ["process", "settings_read", "settings_write"]
+}

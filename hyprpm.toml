@@ -1,0 +1,15 @@
+[repository]
+name = "dms-hypr-desktop"
+authors = ["Kadir Avcı"]
+
+[masaustu]
+description = "Floating window snapping, linked resize, persistent size, independent maximize and minimize animations for Hyprland Lua"
+authors = ["Kadir Avcı"]
+output = "eklenti/masaustu.so"
+build = ["make -C eklenti"]
+
+[masaustu-cubuk]
+description = "Hyprbars titlebar fork with drag-release ownership and tonal Material buttons"
+authors = ["hyprwm", "Kadir Avcı"]
+output = "hyprbars/hyprbars.so"
+build = ["make -C hyprbars"]
