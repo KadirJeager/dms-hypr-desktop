@@ -2,41 +2,23 @@
 set -euo pipefail
 export LC_ALL=C
 
-REPO_URL="https://github.com/KadirJeager/dms-hypr-desktop.git"
-DEFAULT_REPO_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dms-hypr-desktop"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 HYPR_DIR="$CONFIG_HOME/hypr"
 SYSTEMD_DIR="$CONFIG_HOME/systemd/user"
-SCRIPT_DIR=""
 
-if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
-  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-fi
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 
-if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/hyprpm.toml" ]; then
+if [ -f "$SCRIPT_DIR/hyprpm.toml" ]; then
   REPO_DIR="$SCRIPT_DIR"
-elif [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/../hyprpm.toml" ]; then
+elif [ -f "$SCRIPT_DIR/../hyprpm.toml" ]; then
   REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 else
-  REPO_DIR="$DEFAULT_REPO_DIR"
+  echo "Error: hyprpm.toml not found next to setup.sh. Run from the installed plugin repository checkout." >&2
+  exit 1
 fi
 
 ACTION="${1:---install}"
-
-ensure_repo() {
-  if [ -d "$REPO_DIR/.git" ] && [ -f "$REPO_DIR/hyprpm.toml" ]; then
-    if [ "$REPO_DIR" = "$DEFAULT_REPO_DIR" ]; then
-      git -C "$REPO_DIR" pull --ff-only >/dev/null 2>&1 || true
-    fi
-    return 0
-  fi
-  if [ -f "$REPO_DIR/hyprpm.toml" ]; then
-    return 0
-  fi
-  mkdir -p "$(dirname "$DEFAULT_REPO_DIR")"
-  git clone --depth 1 "$REPO_URL" "$DEFAULT_REPO_DIR"
-  REPO_DIR="$DEFAULT_REPO_DIR"
-}
 
 check_status() {
   python3 - "$REPO_DIR" "$HYPR_DIR" <<'PY'
@@ -87,7 +69,6 @@ PY
 }
 
 install_backend() {
-  ensure_repo
   mkdir -p "$HYPR_DIR" "$SYSTEMD_DIR"
 
   ln -sfn "$REPO_DIR/hypr/masaustu.lua" "$HYPR_DIR/masaustu.lua"
@@ -109,12 +90,10 @@ install_backend() {
       fi
     fi
 
-    if ! hyprpm list 2>/dev/null | grep -q 'Repository dms-hypr-desktop'; then
-      hyprpm update -n
-      hyprpm add -f "$REPO_URL"
-    else
-      hyprpm update -n
+    if hyprpm list 2>/dev/null | grep -q 'Repository dms-hypr-desktop'; then
+      hyprpm remove dms-hypr-desktop -n || true
     fi
+    hyprpm add -f "$REPO_DIR"
     hyprpm enable masaustu || true
     hyprpm enable masaustu-cubuk || true
     hyprpm reload -n || true
@@ -127,7 +106,7 @@ install_backend() {
 Description=Watch DMS theme colors for Hypr Desktop titlebars
 
 [Path]
-PathChanged=%h/.cache/DankMaterialShell/dms-colors.json
+PathChanged=%h/.cache/dms/dms-colors.json
 
 [Install]
 WantedBy=default.target
@@ -144,29 +123,30 @@ EOF
 
   systemctl --user daemon-reload || true
   systemctl --user enable --now hypr-desktop-renk.path || true
-  python3 "$REPO_DIR/tools/renkleri-esitle.py" || true
+  python3 "$REPO_DIR/tools/renkleri-esitle.py"
 
   if command -v hyprctl >/dev/null 2>&1 && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     hyprctl reload || true
   fi
-  echo "Hypr Desktop backend installed."
+  echo "Hypr Desktop backend installed from $REPO_DIR."
 }
 
 apply_keybinds() {
-  ensure_repo
   python3 "$REPO_DIR/tools/kisayollari-esitle.py"
 }
 
 uninstall_backend() {
   if command -v hyprpm >/dev/null 2>&1; then
-    hyprpm remove "$REPO_URL" -n 2>/dev/null || true
+    hyprpm remove dms-hypr-desktop -n 2>/dev/null || true
   fi
+  python3 "$REPO_DIR/tools/kisayollari-esitle.py" --undo || true
   systemctl --user disable --now hypr-desktop-renk.path 2>/dev/null || true
   rm -f "$SYSTEMD_DIR/hypr-desktop-renk.path" "$SYSTEMD_DIR/hypr-desktop-renk.service"
   systemctl --user daemon-reload || true
   if [ -L "$HYPR_DIR/masaustu.lua" ]; then
     rm -f "$HYPR_DIR/masaustu.lua"
   fi
+  rm -f "$HYPR_DIR/masaustu-renkler.lua"
   if [ -f "$HYPR_DIR/hyprland.lua" ]; then
     python3 - "$HYPR_DIR/hyprland.lua" <<'PY'
 import os, re, sys, tempfile

@@ -1353,7 +1353,18 @@ local vurgu_denetimi = nil
 -- Başlık çubukları (resmî hyprbars eklentisi, hyprpm ile). Eklenti yüklenince yapılandırma
 -- yeniden okunur; yüklenmeden önce bu bölüm atlanır.
 if hl.plugin.hyprbars ~= nil then
-	local renk = require("masaustu-renkler")
+	local tamam_renk, renk = pcall(require, "masaustu-renkler")
+	if not tamam_renk or type(renk) ~= "table" then
+		renk = {
+			cubuk = "rgb(141318)",
+			yazi = "rgb(e6e1e9)",
+			pasif_yazi = "rgb(c9c5d0)",
+			pasif_dugme = "rgb(48454e)",
+			dugme = "rgb(36343b)",
+			dugme_simge = "rgb(c9c5d0)",
+			dugme_pasif = "rgb(2b2930)",
+		}
+	end
 	hl.config({
 		plugin = {
 			hyprbars = {

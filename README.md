@@ -40,10 +40,9 @@ bash plugin/setup.sh --install
 ```
 
 This script:
-1. Clones this repository to `~/.local/share/dms-hypr-desktop` (unless running from an existing checkout)
-2. Links `~/.config/hypr/masaustu.lua` and appends `pcall(require, "masaustu")` to `~/.config/hypr/hyprland.lua`
-3. Builds and enables the `masaustu` and `masaustu-cubuk` `hyprpm` plugins
-4. Installs and enables `hypr-desktop-renk.path` and `hypr-desktop-renk.service` systemd user units, which watch `~/.cache/DankMaterialShell/dms-colors.json` and reload Hyprland when the DMS theme changes
+1. Links `~/.config/hypr/masaustu.lua` to the installed plugin checkout and appends `pcall(require, "masaustu")` to `~/.config/hypr/hyprland.lua`
+2. Builds and enables the `masaustu` and `masaustu-cubuk` `hyprpm` plugins directly from the local installed checkout (no remote clone or auto-pull)
+3. Installs and enables `hypr-desktop-renk.path` and `hypr-desktop-renk.service` systemd user units, which watch `~/.cache/dms/dms-colors.json` and reload Hyprland when the DMS theme changes (falling back to dark defaults if missing)
 
 > **Note on Lua bridge behavior:** When loaded, `masaustu.lua` sets floating-by-default window rules for every window class, pins 3 persistent workspaces, and binds Super-tap (spotlight) and `Alt+Tab` directly in Lua.
 
@@ -80,10 +79,10 @@ bash plugin/setup.sh --keybinds
 Click **Uninstall** in plugin settings, or run:
 
 ```bash
-bash ~/.local/share/dms-hypr-desktop/setup.sh --uninstall
+bash plugin/setup.sh --uninstall
 ```
 
-Then remove/disable **Hypr Desktop** in DMS Settings.
+Uninstall removes the `hyprpm` plugins, removes/restores keybinds modified by `Apply Keybinds`, disables and deletes the `hypr-desktop-renk` systemd user units, deletes the `masaustu.lua` symlink and `masaustu-renkler.lua`, and removes `pcall(require, "masaustu")` from `~/.config/hypr/hyprland.lua`. Then remove/disable **Hypr Desktop** in DMS Settings.
 
 ## License
 

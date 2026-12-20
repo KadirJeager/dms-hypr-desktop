@@ -90,7 +90,7 @@ PluginSettings {
             SettingsRow {
                 iconName: "terminal"
                 title: I18n.trFor("hyprDesktop", "Install / manage backend")
-                subtitle: I18n.trFor("hyprDesktop", "Runs bundled setup.sh (adds pcall(require, \"masaustu\"), floating-by-default rules, 3 persistent workspaces, hyprpm plugins, and hypr-desktop-renk systemd unit)")
+                subtitle: I18n.trFor("hyprDesktop", "Runs bundled setup.sh (builds hyprpm plugins from local checkout, adds pcall(require, \"masaustu\"), floating rules, 3 persistent workspaces, and hypr-desktop-renk unit watching ~/.cache/dms/dms-colors.json)")
 
                 body: Column {
                     width: parent.width

@@ -90,7 +90,7 @@ Scope {
                 radius: Theme.cornerRadius
                 color: Theme.surfaceContainer
                 border.color: Theme.outlineVariant
-                border.width: 1
+                border.width: Theme.outlineWidth
             }
             DFlickable {
                 id: liste
@@ -109,7 +109,7 @@ Scope {
                         radius: Theme.cornerRadius
                         color: Theme.withAlpha(Theme.primary, 0.15)
                         border.color: Theme.primary
-                        border.width: Theme.spacingXXS
+                        border.width: Theme.outlineWidthFocused
                     }
                 }
                 Row {

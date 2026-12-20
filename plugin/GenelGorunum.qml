@@ -130,7 +130,7 @@ Scope {
                             radius: Theme.cornerRadius
                             color: Theme.surfaceContainer
                             border.color: hucre.modelData?.address === root.secili ? Theme.primary : Theme.outlineVariant
-                            border.width: hucre.modelData?.address === root.secili ? Theme.spacingXXS : 1
+                            border.width: hucre.modelData?.address === root.secili ? Theme.outlineWidthFocused : Theme.outlineWidth
                             PencereKarti {
                                 anchors.fill: parent
                                 pencere: hucre.modelData

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Sync Hyprland titlebar colors with the active DMS theme.
 
-Triggered by hypr-desktop-renk.path when ~/.cache/DankMaterialShell/dms-colors.json
-changes, writes ~/.config/hypr/masaustu-renkler.lua and reloads running Hyprland
-sessions.
+Triggered by hypr-desktop-renk.path when ~/.cache/dms/dms-colors.json changes,
+writes ~/.config/hypr/masaustu-renkler.lua and reloads running Hyprland
+sessions. Falls back to built-in dark defaults if the DMS colors file is
+missing or unreadable.
 """
 import fcntl
 import json
@@ -18,9 +19,21 @@ STATE_HOME = Path(os.environ.get("XDG_STATE_HOME", str(HOME / ".local/state")))
 CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME", str(HOME / ".cache")))
 CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", str(HOME / ".config")))
 
-KAYNAK = CACHE_HOME / "DankMaterialShell/dms-colors.json"
+KAYNAKLAR = (
+    CACHE_HOME / "dms/dms-colors.json",
+    CACHE_HOME / "DankMaterialShell/dms-colors.json",
+)
 HEDEF = CONFIG_HOME / "hypr/masaustu-renkler.lua"
 KILIT = STATE_HOME / "dms-hypr-desktop/renk.lock"
+
+VARSAYILAN_PALET = {
+    "surface": "#141318",
+    "on_surface": "#e6e1e9",
+    "on_surface_variant": "#c9c5d0",
+    "outline_variant": "#48454e",
+    "surface_container_highest": "#36343b",
+    "surface_container_high": "#2b2930",
+}
 
 ESLEME = {
     "cubuk": "surface",
@@ -37,6 +50,22 @@ def renk(deger: str) -> str:
     if not isinstance(deger, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", deger):
         raise ValueError(f"unexpected color value: {deger!r}")
     return f"rgb({deger[1:].lower()})"
+
+
+def palet_oku() -> tuple[dict, str]:
+    for yol in KAYNAKLAR:
+        if not yol.is_file():
+            continue
+        try:
+            veri = json.loads(yol.read_text(encoding="utf-8"))
+            mod = veri.get("mode", "dark")
+            palet = veri["colors"][mod]
+            for kaynak in ESLEME.values():
+                renk(palet[kaynak])
+            return palet, mod
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as hata:
+            print(f"Warning: ignoring invalid colors file {yol}: {hata}", file=sys.stderr)
+    return VARSAYILAN_PALET, "default-dark"
 
 
 def lua_icerigi(palet: dict) -> str:
@@ -68,14 +97,13 @@ def main() -> int:
     KILIT.parent.mkdir(parents=True, exist_ok=True)
     with open(KILIT, "w") as kilit:
         fcntl.flock(kilit, fcntl.LOCK_EX)
-        veri = json.loads(KAYNAK.read_text())
-        mod = veri.get("mode", "dark")
-        icerik = lua_icerigi(veri["colors"][mod])
-        if HEDEF.exists() and HEDEF.read_text() == icerik:
+        palet, mod = palet_oku()
+        icerik = lua_icerigi(palet)
+        if HEDEF.exists() and HEDEF.read_text(encoding="utf-8") == icerik:
             return 0
         HEDEF.parent.mkdir(parents=True, exist_ok=True)
         gecici = HEDEF.with_name("." + HEDEF.name + ".tmp")
-        gecici.write_text(icerik)
+        gecici.write_text(icerik, encoding="utf-8")
         os.replace(gecici, HEDEF)
         print(f"Titlebar colors synced with DMS theme: {mod}")
     for oturum in hyprland_oturumlari():
