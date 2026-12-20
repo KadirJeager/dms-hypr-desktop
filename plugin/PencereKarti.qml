@@ -60,22 +60,20 @@ Item {
         color: Theme.surfaceText
         visible: simge.source.toString() === "" || simge.status === Image.Error
     }
-    Text {
+    StyledText {
         anchors { left: simge.right; right: parent.right; verticalCenter: simge.verticalCenter; margins: Theme.spacingS }
         text: root.pencere?.title ?? root.veri?.title ?? root.appId
         color: Theme.surfaceText
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeMedium
         elide: Text.ElideRight
     }
-    Text {
+    StyledText {
         x: Theme.spacingM
         y: root.height - Theme.fontSizeMedium * 1.5
         width: parent.width - 2 * x
         visible: root.alanGoster
         text: root.pencere?.workspace?.name === "special:gizli" ? I18n.trFor("hyprDesktop", "Minimized") : I18n.trFor("hyprDesktop", "Workspace %1").arg(root.pencere?.workspace?.name ?? "")
         color: Theme.surfaceVariantText
-        font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         elide: Text.ElideRight
     }

@@ -108,8 +108,8 @@ Scope {
                     required property int index
                     readonly property int no: index + 1
                     readonly property bool bulunulan: no === root.alan
-                    width: 36
-                    height: 28
+                    width: Theme.spacingXL + Theme.spacingM
+                    height: Theme.spacingXL + Theme.spacingXS
                     radius: Theme.cornerRadius
                     color: bulunulan ? Theme.primary : alanFare.containsMouse ? BlurService.hoverColor(Theme.widgetBaseHoverColor) : Theme.withAlpha(Theme.surfaceText, 0.06)
                     StyledText {
@@ -172,7 +172,7 @@ Scope {
             Rectangle {
                 id: kutu
                 readonly property real bosluk: Theme.spacingS
-                width: Math.min(panel.width - 2 * bosluk, Math.max(220, sutun.implicitWidth + Theme.spacingS * 2))
+                width: Math.min(panel.width - 2 * bosluk, Math.max(Theme.fontSizeMedium * 16, sutun.implicitWidth + Theme.spacingS * 2))
                 height: sutun.implicitHeight + Theme.spacingS * 2
                 // İmlecin sağ altında açılır; ekrana sığmazsa imlecin öbür yanına geçer.
                 x: Math.max(bosluk, root.konum.x + width + bosluk <= panel.width ? root.konum.x : root.konum.x - width)
@@ -187,11 +187,13 @@ Scope {
                 Behavior on opacity { NumberAnimation { duration: Theme.shortDuration; easing.type: Theme.emphasizedEasing } }
                 Behavior on scale { NumberAnimation { duration: Theme.shortDuration; easing.type: Theme.emphasizedEasing } }
 
-                Rectangle {
-                    anchors { fill: parent; topMargin: 4; leftMargin: 2; rightMargin: -2; bottomMargin: -4 }
-                    radius: parent.radius
-                    color: Qt.rgba(0, 0, 0, 0.15)
+                ElevationShadow {
+                    anchors.fill: parent
                     z: -1
+                    level: Theme.elevationLevel2
+                    targetRadius: parent.radius
+                    targetColor: "transparent"
+                    shadowEnabled: Theme.elevationEnabled
                 }
                 // Menü içi tıklamalar arkadaki kapatma alanına düşmesin.
                 MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
@@ -225,27 +227,27 @@ Scope {
                     Row {
                         x: Theme.spacingS
                         width: parent.width - Theme.spacingS * 2
-                        height: 32
+                        height: Theme.spacingXL + Theme.spacingS
                         spacing: Theme.spacingS
                         Image {
                             id: simge
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 20
-                            height: 20
-                            sourceSize: Qt.size(40, 40)
+                            width: Theme.iconSizeMedium
+                            height: Theme.iconSizeMedium
+                            sourceSize: Qt.size(Theme.iconSizeMedium * 2, Theme.iconSizeMedium * 2)
                             source: root.appId ? (Paths.getAppIcon(root.appId, root.entry) || "") : ""
                             visible: status === Image.Ready
                         }
                         DIcon {
                             anchors.verticalCenter: parent.verticalCenter
                             name: "window"
-                            size: 20
+                            size: Theme.iconSizeMedium
                             color: Theme.surfaceText
                             visible: !simge.visible
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, 320)
+                            width: Math.min(implicitWidth, Theme.fontSizeMedium * 22)
                             text: root.pencere?.title || root.entry?.name || root.appId || I18n.trFor("hyprDesktop", "Window")
                             font.pixelSize: Theme.fontSizeSmall
                             font.weight: Font.Medium
@@ -267,15 +269,15 @@ Scope {
                             required property int index
                             readonly property bool vurgu: fare.containsMouse || root.secili === index
                             width: sutun.width
-                            implicitWidth: Theme.spacingS * 3 + 16 + yazi.implicitWidth + 24
-                            height: 30
+                            implicitWidth: Theme.spacingS * 3 + Theme.iconSizeSmall + yazi.implicitWidth + Theme.spacingXL
+                            height: Theme.iconSizeSmall + Theme.spacingM + Theme.spacingXXS
                             radius: Theme.cornerRadius
                             color: vurgu ? (modelData.tehlike ? Theme.errorPressed : BlurService.hoverColor(Theme.widgetBaseHoverColor)) : "transparent"
                             DIcon {
                                 id: ikon
                                 anchors { left: parent.left; leftMargin: Theme.spacingS; verticalCenter: parent.verticalCenter }
                                 name: satir.modelData.simge
-                                size: 16
+                                size: Theme.iconSizeSmall
                                 color: satir.modelData.tehlike && satir.vurgu ? Theme.error : Theme.surfaceText
                                 opacity: 0.8
                             }
@@ -289,7 +291,7 @@ Scope {
                             DIcon {
                                 anchors { right: parent.right; rightMargin: Theme.spacingS; verticalCenter: parent.verticalCenter }
                                 name: "check"
-                                size: 16
+                                size: Theme.iconSizeSmall
                                 color: Theme.primary
                                 visible: satir.modelData.isaret === true
                             }

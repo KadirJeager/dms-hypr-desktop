@@ -16,7 +16,6 @@ PluginSettings {
     readonly property var service: pluginService?.pluginDaemonInstances["hyprDesktop"] ?? null
     readonly property var statusObj: service?.statusObj ?? ({})
     readonly property bool busy: service?.busy ?? false
-    readonly property string installCmd: service?.installCmd ?? "curl -fsSL https://raw.githubusercontent.com/KadirJeager/dms-hypr-desktop/main/setup.sh | bash -s -- --install"
 
     readonly property var rightClickOptions: [
         { "label": I18n.trFor("hyprDesktop", "Workspaces overview"), "value": "overview" },
@@ -64,7 +63,7 @@ PluginSettings {
                 subtitle: root.statusObj.luaInstalled
                     ? (root.statusObj.hyprlandRequired
                         ? I18n.trFor("hyprDesktop", "Installed and loaded in hyprland.lua")
-                        : I18n.trFor("hyprDesktop", "File linked, add require(\"masaustu\") to hyprland.lua"))
+                        : I18n.trFor("hyprDesktop", "File linked, add pcall(require, \"masaustu\") to hyprland.lua"))
                     : I18n.trFor("hyprDesktop", "Required for snapping, linked resize, Alt+Tab, overview and window menu")
             }
 
@@ -85,13 +84,13 @@ PluginSettings {
                 title: I18n.trFor("hyprDesktop", "Keybindings")
                 subtitle: root.statusObj.keybindsApplied
                     ? I18n.trFor("hyprDesktop", "Hypr Desktop shortcuts are configured in DMS")
-                    : I18n.trFor("hyprDesktop", "Apply recommended snapping, Alt+Tab, overview and window menu shortcuts")
+                    : I18n.trFor("hyprDesktop", "Overwrites SUPER+D/M/T/W/TAB, SUPER+Arrows/Numpad/Page_Up/Page_Down, CTRL+F1-F3/F8-F10, ALT+F3 and removes SUPER+CTRL+up/down")
             }
 
             SettingsRow {
                 iconName: "terminal"
                 title: I18n.trFor("hyprDesktop", "Install / manage backend")
-                subtitle: I18n.trFor("hyprDesktop", "Runs setup.sh (clones repo, builds hyprpm plugins, links masaustu.lua, syncs titlebar colors)")
+                subtitle: I18n.trFor("hyprDesktop", "Runs bundled setup.sh (adds pcall(require, \"masaustu\"), floating-by-default rules, 3 persistent workspaces, hyprpm plugins, and hypr-desktop-renk systemd unit)")
 
                 body: Column {
                     width: parent.width
@@ -117,15 +116,6 @@ PluginSettings {
                             backgroundColor: Theme.secondaryContainer
                             textColor: Theme.onSecondaryContainer
                             onClicked: root.service.runSetup("keybinds")
-                        }
-
-                        DButton {
-                            buttonHeight: Theme.buttonHeightXS
-                            iconName: "content_copy"
-                            text: I18n.trFor("hyprDesktop", "Copy Install Command")
-                            backgroundColor: Theme.secondaryContainer
-                            textColor: Theme.onSecondaryContainer
-                            onClicked: Quickshell.execDetached(["dms", "cl", "copy", root.installCmd])
                         }
 
                         DButton {

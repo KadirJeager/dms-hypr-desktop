@@ -25,9 +25,6 @@ local ayar = {
 	buyutec_en_fazla = 8,
 	super_sure_ms = 400, -- Wayfire modifier_binding_timeout
 	super_komut = "dms ipc call spotlight toggle",
-	denetim_aralik_ms = 50, -- düğme vurgusu ve bağlı boyutlandırma denetimi (20 Hz)
-	hizli_aralik_ms = 16, -- yaslanmış pencere boyutlanırken akıcı takip (60 Hz)
-	hizli_tik = 60, -- boyutlandırma bittikten sonra hızlı denetimin sürdüğü tik sayısı (≈1 sn)
 }
 
 -- Başlık çubuğu: boştayken tema renginde (DMS M3 rolleri) yuvarlak simge düğmeleri. Üzerine
@@ -1482,54 +1479,17 @@ if hl.plugin.hyprbars ~= nil then
 	vurgu_denetimi = vurgu_guncelle
 end
 
--- Ortak denetim zamanlayıcısı. Hyprland 0.56.2 Lua'ya imleç hareketi ve boyutlandırma olayı
--- vermediği için ikisi de buradan izlenir; her biri ayrı korunur, biri hata verirse diğeri sürer.
-local vurgu_adimi = olay(function()
+-- Olay tabanlı adım: masaustu C++ eklentisi imleç hareketi, boyutlandırma ve pencere
+-- olaylarında bu işlevi çağırır; boştayken hiçbir zamanlayıcı dönmez.
+M._olay_adimi = olay(function(gecen_ms)
 	if vurgu_denetimi then
 		vurgu_denetimi()
 	end
-end)
-local denetim = { hizli_kalan = 0, zamanlayici = nil, aralik = ayar.denetim_aralik_ms }
-local zamanlayici_kur
-
-local bag_adimi = olay(function()
-	if M._bagli_boyut(denetim.aralik) then
-		denetim.hizli_kalan = ayar.hizli_tik
-		if denetim.aralik ~= ayar.hizli_aralik_ms then
-			zamanlayici_kur(ayar.hizli_aralik_ms)
-		end
-	elseif denetim.hizli_kalan > 0 then
-		denetim.hizli_kalan = denetim.hizli_kalan - 1
-		if denetim.hizli_kalan == 0 then
-			zamanlayici_kur(ayar.denetim_aralik_ms)
-		end
-	end
+	M._bagli_boyut(gecen_ms or 50)
 end)
 
--- Çalışan bir zamanlayıcıda set_timeout aralığı değiştirmiyor (0.56.2'de ölçüldü); aralık
--- değişince zamanlayıcı yenisiyle değiştirilir.
-zamanlayici_kur = function(aralik)
-	if denetim.zamanlayici then
-		denetim.zamanlayici:set_enabled(false)
-	end
-	denetim.aralik = aralik
-	denetim.zamanlayici = hl.timer(function()
-		vurgu_adimi()
-		bag_adimi()
-	end, { timeout = aralik, type = "repeat" })
-end
-
--- Zamanlayıcı yalnız Hyprland çalışırken kurulur: 0.56.2'de --verify-config modunda hl.timer
--- olay döngüsü olmadığı için çöküyor. Yeniden yüklemede ekranlar hazırdır; ilk açılışta
--- hyprland.start beklenir.
-local function denetimi_baslat()
-	if not denetim.zamanlayici then
-		zamanlayici_kur(ayar.denetim_aralik_ms)
-	end
-end
-if #hl.get_monitors() > 0 then
-	denetimi_baslat()
-end
-hl.on("hyprland.start", olay(denetimi_baslat))
+hl.on("window.open", olay(function() M._olay_adimi(50) end))
+hl.on("window.close", olay(function() M._olay_adimi(50) end))
+hl.on("window.fullscreen", olay(function() M._olay_adimi(50) end))
 
 return M

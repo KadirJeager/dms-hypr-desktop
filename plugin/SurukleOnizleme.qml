@@ -88,7 +88,7 @@ Scope {
                     radius: Theme.cornerRadius
                     color: Theme.withAlpha(Theme.primary, 0.22)
                     border.color: Theme.primary
-                    border.width: 2
+                    border.width: Theme.spacingXXS
                     opacity: panel.acik ? 1 : 0
 
                     Behavior on opacity {

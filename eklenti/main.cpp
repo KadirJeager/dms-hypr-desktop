@@ -48,6 +48,7 @@
 #include <hyprland/src/managers/input/InputManager.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -131,6 +132,33 @@ static void oneGetir(const PHLWINDOW &w) {
         Desktop::windowState()->raise(w);
 }
 static SP<CEventLoopTimer> g_oneGetirZamanlayici;
+static SP<CEventLoopTimer> g_olayAdimZamanlayici;
+static SP<CEventLoopTimer> g_yerlesimZamanlayici;
+static bool                g_adimPlanli        = false;
+static bool                g_sonBoyutlaniyordu = false;
+static int                 g_planliGecikmeMs   = 0;
+static std::chrono::steady_clock::time_point g_sonAdimZamani = {};
+
+static void luaOlayAdimiCalistir() {
+    const auto SIMDI = std::chrono::steady_clock::now();
+    int        gecen = 50;
+    if (g_sonAdimZamani.time_since_epoch().count() != 0) {
+        gecen = static_cast<int>(std::clamp<long long>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(SIMDI - g_sonAdimZamani).count(), 0, 5000));
+    }
+    g_sonAdimZamani = SIMDI;
+    luaCagir(std::format("Masaustu._olay_adimi({})", gecen));
+}
+
+static void luaOlayAdimiPlanla(int gecikmeMs) {
+    if (!g_olayAdimZamanlayici)
+        return;
+    if (g_adimPlanli && gecikmeMs >= g_planliGecikmeMs)
+        return;
+    g_adimPlanli      = true;
+    g_planliGecikmeMs = gecikmeMs;
+    g_olayAdimZamanlayici->updateTimeout(std::chrono::milliseconds(gecikmeMs));
+}
 
 static int luaOneGetir(lua_State *L) {
     oneGetir(Kucultme::bul(luaL_checkstring(L, 1)));
@@ -277,6 +305,14 @@ static void suruklemeyiBitir(bool birakildi) {
 }
 
 static void imlecKipirdadi(const Vector2D& imlec) {
+    if (g_layoutManager) {
+        const auto& DENETCI = g_layoutManager->dragController();
+        const bool  BOYUT   = DENETCI && DENETCI->target() && boyutlandiriliyor(DENETCI->mode());
+        if (BOYUT)
+            g_sonBoyutlaniyordu = true;
+        luaOlayAdimiPlanla(BOYUT ? 16 : 33);
+    }
+
     const auto W      = surukleneniBul();
     const auto ONCEKI = g_surukleme.pencere.lock();
 
@@ -361,6 +397,12 @@ static void tiklamadaKlavyeyiPencereyeVer() {
 
 static void dugmeDegisti(const IPointer::SButtonEvent& olay) {
     eksikBirakmayiTamamla(olay);
+    if (olay.state == WL_POINTER_BUTTON_STATE_RELEASED && g_sonBoyutlaniyordu) {
+        g_sonBoyutlaniyordu = false;
+        luaOlayAdimiPlanla(16);
+        if (g_yerlesimZamanlayici)
+            g_yerlesimZamanlayici->updateTimeout(std::chrono::milliseconds(150));
+    }
     if (olay.state == WL_POINTER_BUTTON_STATE_PRESSED) {
         g_pEventLoopManager->doLater([] {
             const auto HEDEF = g_layoutManager->dragController()->target();
@@ -517,6 +559,15 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         if (w && w == Desktop::focusState()->window()) oneGetir(w);
     }, nullptr);
     g_pEventLoopManager->addTimer(g_oneGetirZamanlayici);
+    g_olayAdimZamanlayici = makeShared<CEventLoopTimer>(std::nullopt, [](SP<CEventLoopTimer>, void*) {
+        g_adimPlanli = false;
+        luaOlayAdimiCalistir();
+    }, nullptr);
+    g_pEventLoopManager->addTimer(g_olayAdimZamanlayici);
+    g_yerlesimZamanlayici = makeShared<CEventLoopTimer>(std::nullopt, [](SP<CEventLoopTimer>, void*) {
+        luaOlayAdimiCalistir();
+    }, nullptr);
+    g_pEventLoopManager->addTimer(g_yerlesimZamanlayici);
     g_dinleyiciler.push_back(olaylar.input.mouse.button.listen([](IPointer::SButtonEvent e, Event::SCallbackInfo&) {
         buyukTutusuKaydet(e);
         if (e.state != WL_POINTER_BUTTON_STATE_PRESSED || e.button != 272) return;
@@ -527,12 +578,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_dinleyiciler.push_back(olaylar.window.open.listen([](PHLWINDOW w) {
         istekleriIzle(w);
         suslemeyiBildir(w, Susleme::durum(w).istemciSuslu);
+        luaOlayAdimiPlanla(30);
     }));
     g_dinleyiciler.push_back(olaylar.window.openLate.listen([](PHLWINDOW w) {
         MasaustuYerlesim::BoyutHafizasi::acildi(w);
         suslemeyiBildir(w, Susleme::durum(w).istemciSuslu);
     }));
     g_dinleyiciler.push_back(olaylar.window.fullscreen.listen([](PHLWINDOW w) {
+        luaOlayAdimiPlanla(30);
         if (g_buyukTutus.pencere.lock() != w || surukleneniBul() != w ||
             Fullscreen::controller()->getFullscreenModes(w).internal != Fullscreen::FSMODE_NONE)
             return;
@@ -553,6 +606,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         istekleriBirak(w);
         // A resize just before closing (and maybe logging out) is not left to the timer.
         MasaustuYerlesim::BoyutHafizasi::yaz();
+        luaOlayAdimiPlanla(30);
     }));
     g_dinleyiciler.push_back(olaylar.window.destroy.listen([](PHLWINDOWREF) { izleyicileriTemizle(); }));
     g_dinleyiciler.push_back(olaylar.input.mouse.move.listen([](Vector2D imlec, Event::SCallbackInfo&) { imlecKipirdadi(imlec); }));
@@ -592,6 +646,18 @@ APICALL EXPORT void PLUGIN_EXIT() {
         g_pEventLoopManager->removeTimer(g_oneGetirZamanlayici);
         g_oneGetirZamanlayici.reset();
     }
+    if (g_olayAdimZamanlayici) {
+        g_olayAdimZamanlayici->cancel();
+        g_pEventLoopManager->removeTimer(g_olayAdimZamanlayici);
+        g_olayAdimZamanlayici.reset();
+    }
+    if (g_yerlesimZamanlayici) {
+        g_yerlesimZamanlayici->cancel();
+        g_pEventLoopManager->removeTimer(g_yerlesimZamanlayici);
+        g_yerlesimZamanlayici.reset();
+    }
+    g_adimPlanli        = false;
+    g_sonBoyutlaniyordu = false;
     Kucultme::cikis();
     Susleme::cikis();
     MasaustuYerlesim::cikis();

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Common
+import qs.DCommon.Widgets
 
 Scope {
     id: root
@@ -91,7 +92,7 @@ Scope {
                 border.color: Theme.outlineVariant
                 border.width: 1
             }
-            Flickable {
+            DFlickable {
                 id: liste
                 anchors.fill: parent
                 anchors.margins: panel.bosluk
@@ -108,7 +109,7 @@ Scope {
                         radius: Theme.cornerRadius
                         color: Theme.withAlpha(Theme.primary, 0.15)
                         border.color: Theme.primary
-                        border.width: 2
+                        border.width: Theme.spacingXXS
                     }
                 }
                 Row {

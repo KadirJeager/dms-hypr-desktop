@@ -17,14 +17,13 @@ A single composite DMS plugin (`daemon` + `dankbar-widget` + `ipc`) combining a 
 | **Live Alt+Tab MRU switcher** & **Window Overview** (`Ctrl+F8/F9/F10`, `Super+W`) | — | Yes |
 | **Titlebar right-click & `Alt+F3` window menu** (move workspace, pin, minimize, maximize, close) | — | Yes |
 | **Hyprbars titlebars** synced with DMS colors (`masaustu-cubuk` fork) | — | Yes |
-| **Mac-like minimize animation to dock** | — | Yes (`masaustu` + optional DMS `windowActionProvider`) |
 
 ## Requirements
 
 - **Hyprland** >= 0.56 (Lua config)
 - **Dux Shell (DMS)** >= 2.2.0
-- `hyprpm` (for building the optional/recommended C++ plugins `masaustu` and `masaustu-cubuk`)
-- `jq` and `python3`
+- `hyprpm` (requires `make`, a C++ compiler, and `pkg-config` with Hyprland / xcb development headers to build `masaustu` and `masaustu-cubuk`)
+- `jq`, `python3`, and `git`
 
 ## Installation
 
@@ -34,25 +33,29 @@ Install **Hypr Desktop** from the DMS Plugin Registry (or clone this repo and sy
 
 ### 2. Install the Hyprland backend
 
-Click **Install / Update Backend** in **DMS Settings → Plugins → Hypr Desktop**, or run:
+Click **Install / Update Backend** in **DMS Settings → Plugins → Hypr Desktop**, or run the bundled script directly from the installed plugin or repository directory:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/KadirJeager/dms-hypr-desktop/main/setup.sh | bash -s -- --install
+bash plugin/setup.sh --install
 ```
 
-This command:
-1. Clones this repository to `~/.local/share/dms-hypr-desktop`
-2. Links `~/.config/hypr/masaustu.lua` and ensures `require("masaustu")` is in `~/.config/hypr/hyprland.lua`
+This script:
+1. Clones this repository to `~/.local/share/dms-hypr-desktop` (unless running from an existing checkout)
+2. Links `~/.config/hypr/masaustu.lua` and appends `pcall(require, "masaustu")` to `~/.config/hypr/hyprland.lua`
 3. Builds and enables the `masaustu` and `masaustu-cubuk` `hyprpm` plugins
-4. Installs `hypr-desktop-renk.path` / `.service` to keep Hyprbars titlebar colors synced with DMS themes
+4. Installs and enables `hypr-desktop-renk.path` and `hypr-desktop-renk.service` systemd user units, which watch `~/.cache/DankMaterialShell/dms-colors.json` and reload Hyprland when the DMS theme changes
+
+> **Note on Lua bridge behavior:** When loaded, `masaustu.lua` sets floating-by-default window rules for every window class, pins 3 persistent workspaces, and binds Super-tap (spotlight) and `Alt+Tab` directly in Lua.
 
 ### 3. Apply recommended keybindings (optional)
 
 Click **Apply Keybinds** in the plugin settings, or run:
 
 ```bash
-bash ~/.local/share/dms-hypr-desktop/setup.sh --keybinds
+bash plugin/setup.sh --keybinds
 ```
+
+> **Note:** Applying keybinds overwrites `SUPER+D`, `SUPER+M`, `SUPER+T`, `SUPER+W`, `SUPER+TAB`, `CTRL+F1–F3`, `CTRL+F8–F10`, `ALT+F3`, `SUPER+Arrows`, `SUPER+Numpad 1–9`, `SUPER+Page_Up`, and `SUPER+Page_Down` in DMS keybinds, and removes `SUPER+CTRL+up` and `SUPER+CTRL+down`.
 
 ## Keybindings
 

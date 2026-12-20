@@ -55,7 +55,7 @@ PluginComponent {
             DIcon {
                 anchors.centerIn: parent
                 name: root.iconName
-                size: Math.max(16, root.widgetThickness - 8)
+                size: Math.max(Theme.iconSizeSmall, root.widgetThickness - Theme.spacingS)
                 color: root.iconColor
             }
         }
@@ -69,7 +69,7 @@ PluginComponent {
             DIcon {
                 anchors.centerIn: parent
                 name: root.iconName
-                size: Math.max(16, root.widgetThickness - 8)
+                size: Math.max(Theme.iconSizeSmall, root.widgetThickness - Theme.spacingS)
                 color: root.iconColor
             }
         }

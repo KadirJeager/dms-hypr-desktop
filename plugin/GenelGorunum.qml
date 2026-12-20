@@ -91,21 +91,21 @@ Scope {
                     else return;
                     event.accepted = true;
                 }
-                Text {
+                StyledText {
                     id: baslik
                     anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: Theme.spacingXL * 2 }
                     text: root.kapsam === "tumu" ? I18n.trFor("hyprDesktop", "All windows") : I18n.trFor("hyprDesktop", "Workspace %1").arg(Hyprland.workspaces.values.find(w => w.id === root.alanId)?.name ?? root.alanId)
                     color: Theme.surfaceText
-                    font { family: Theme.fontFamily; pixelSize: Theme.fontSizeXLarge; weight: Font.Medium }
+                    font { pixelSize: Theme.fontSizeXLarge; weight: Font.Medium }
                 }
-                Text {
+                StyledText {
                     anchors.centerIn: parent
                     visible: root.pencereler.length === 0
                     text: I18n.trFor("hyprDesktop", "No open windows on this workspace")
                     color: Theme.surfaceVariantText
-                    font { family: Theme.fontFamily; pixelSize: Theme.fontSizeLarge }
+                    font.pixelSize: Theme.fontSizeLarge
                 }
-                GridView {
+                DGridView {
                     id: liste
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: baslik.y + baslik.height + Theme.spacingXL + Math.max(0, (kullanilirYuk - height) / 2)
@@ -130,7 +130,7 @@ Scope {
                             radius: Theme.cornerRadius
                             color: Theme.surfaceContainer
                             border.color: hucre.modelData?.address === root.secili ? Theme.primary : Theme.outlineVariant
-                            border.width: hucre.modelData?.address === root.secili ? 2 : 1
+                            border.width: hucre.modelData?.address === root.secili ? Theme.spacingXXS : 1
                             PencereKarti {
                                 anchors.fill: parent
                                 pencere: hucre.modelData
@@ -141,12 +141,12 @@ Scope {
                         }
                     }
                 }
-                Text {
+                StyledText {
                     id: ipucu
                     anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: Theme.spacingXL }
                     text: I18n.trFor("hyprDesktop", "← ↑ ↓ → Select    Enter Open    Esc Close")
                     color: Theme.surfaceVariantText
-                    font { family: Theme.fontFamily; pixelSize: Theme.fontSizeSmall }
+                    font.pixelSize: Theme.fontSizeSmall
                 }
             }
         }

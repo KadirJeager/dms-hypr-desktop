@@ -6,28 +6,20 @@ import qs.Common
 import qs.Services
 
 // Hypr Desktop daemon:
-//  - Exposes windowActionProvider to DMS (minimize/restore/workspaceId on Hyprland).
 //  - Renders drag-snap preview, live Alt+Tab switcher, window overview and titlebar context menu.
 //  - Provides IPC commands ("hyprDesktop") including Show Desktop with pure-Lua fallback.
-//  - Reports setup status and drives setup.sh for the optional/recommended hyprpm C++ + Lua backend.
+//  - Reports setup status and drives bundled setup.sh for the optional/recommended hyprpm C++ + Lua backend.
 Item {
     id: root
 
     property string pluginId: ""
     property var pluginService: null
 
-    readonly property string repoUrl: "https://github.com/KadirJeager/dms-hypr-desktop.git"
-    readonly property string installCmd: "curl -fsSL https://raw.githubusercontent.com/KadirJeager/dms-hypr-desktop/main/setup.sh | bash -s -- --install"
-    readonly property string keybindsCmd: "curl -fsSL https://raw.githubusercontent.com/KadirJeager/dms-hypr-desktop/main/setup.sh | bash -s -- --keybinds"
     readonly property string pluginDir: {
         const raw = String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "").replace(/\/$/, "");
         return raw;
     }
-    readonly property string localSetupScript: {
-        const idx = pluginDir.lastIndexOf("/");
-        const parent = idx > 0 ? pluginDir.substring(0, idx) : pluginDir;
-        return parent + "/setup.sh";
-    }
+    readonly property string localSetupScript: pluginDir + "/setup.sh"
 
     property var statusObj: ({
             "luaInstalled": false,
@@ -42,10 +34,6 @@ Item {
     property var fallbackHiddenByWs: ({})
 
     readonly property bool backendReady: statusObj.luaInstalled === true && statusObj.masaustuLoaded === true
-
-    PencereEylemleri {
-        id: eylemler
-    }
 
     SurukleOnizleme {
         id: onizleme
@@ -118,7 +106,7 @@ Item {
     Process {
         id: statusProc
         property string buf: ""
-        command: ["bash", "-c", "if [ -f \"$1\" ]; then bash \"$1\" --status; elif [ -f \"$HOME/.local/share/dms-hypr-desktop/setup.sh\" ]; then bash \"$HOME/.local/share/dms-hypr-desktop/setup.sh\" --status; else python3 -c 'import json,subprocess; from pathlib import Path; h=Path.home()/\".config/hypr\"; l=h/\"masaustu.lua\"; hl=h/\"hyprland.lua\"; t=hl.read_text(errors=\"ignore\") if hl.is_file() else \"\"; out=subprocess.run([\"hyprctl\",\"-j\",\"plugin\",\"list\"],capture_output=True,text=True); names={p.get(\"name\") for p in json.loads(out.stdout or \"[]\")} if out.returncode==0 else set(); b=h/\"dms/binds-user.lua\"; bt=b.read_text(errors=\"ignore\") if b.is_file() else \"\"; print(json.dumps({\"luaInstalled\":l.is_file() or l.is_symlink(),\"hyprlandRequired\":\"require(\\\"masaustu\\\")\" in t or \"require(\\x27masaustu\\x27)\" in t,\"masaustuLoaded\":\"masaustu\" in names,\"cubukLoaded\":\"masaustu-cubuk\" in names,\"keybindsApplied\":(\"hyprDesktop pencereMenusu\" in bt or \"masaustu pencereMenusu\" in bt) and \"Masaustu.yasla\" in bt,\"repoDir\":\"\"}))'; fi", "_", root.localSetupScript]
+        command: ["bash", root.localSetupScript, "--status"]
         stdout: SplitParser {
             onRead: line => statusProc.buf += line + "\n"
         }
@@ -137,7 +125,7 @@ Item {
         id: setupProc
         property string flag: "--install"
         property string buf: ""
-        command: ["bash", "-c", "set -euo pipefail; if [ -f \"$1\" ]; then bash \"$1\" \"$2\"; elif [ -f \"$HOME/.local/share/dms-hypr-desktop/setup.sh\" ]; then bash \"$HOME/.local/share/dms-hypr-desktop/setup.sh\" \"$2\"; else curl -fsSL https://raw.githubusercontent.com/KadirJeager/dms-hypr-desktop/main/setup.sh | bash -s -- \"$2\"; fi", "_", root.localSetupScript, setupProc.flag]
+        command: ["bash", root.localSetupScript, setupProc.flag]
         stdout: SplitParser {
             onRead: line => {
                 setupProc.buf += line + "\n";
@@ -165,13 +153,6 @@ Item {
 
     IpcHandler {
         target: "hyprDesktop"
-
-        function pencereDurumu(): string {
-            return JSON.stringify({
-                "hazir": eylemler.available,
-                "pencereler": Array.from(eylemler.durumlar.values())
-            });
-        }
 
         function pencereMenusu(): void {
             root.openWindowMenu();
