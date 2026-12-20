@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -14,7 +15,9 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/view/WLSurface.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
+#include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/protocols/WaylandProtocol.hpp>
 #include <hyprland/src/protocols/XDGShell.hpp>
 #include <cinttypes>
@@ -46,9 +49,21 @@ namespace {
     constexpr uint32_t MWM_DECOR_ALL         = 1u << 0;
     constexpr uint32_t MWM_DECOR_TITLE       = 1u << 3;
 
-    using FXdgGetDeco    = void (*)(CXDGDecorationProtocol*, CZxdgDecorationManagerV1*, uint32_t, wl_resource*);
-    using FKdeCreateDeco = void (*)(CServerDecorationKDEProtocol*, COrgKdeKwinServerDecorationManager*, uint32_t, wl_resource*);
-    using FXwmReadProp   = void (*)(CXWM*, SP<CXWaylandSurface>, uint32_t, xcb_get_property_reply_t*);
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_TOPLEFT     = 0;
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_TOP         = 1;
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_TOPRIGHT    = 2;
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_RIGHT       = 3;
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_BOTTOMRIGHT = 4;
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_BOTTOM      = 5;
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_BOTTOMLEFT  = 6;
+    constexpr uint32_t NET_WM_MOVERESIZE_SIZE_LEFT        = 7;
+    constexpr uint32_t NET_WM_MOVERESIZE_MOVE             = 8;
+    constexpr uint32_t NET_WM_MOVERESIZE_CANCEL           = 11;
+
+    using FXdgGetDeco       = void (*)(CXDGDecorationProtocol*, CZxdgDecorationManagerV1*, uint32_t, wl_resource*);
+    using FKdeCreateDeco    = void (*)(CServerDecorationKDEProtocol*, COrgKdeKwinServerDecorationManager*, uint32_t, wl_resource*);
+    using FXwmReadProp      = void (*)(CXWM*, SP<CXWaylandSurface>, uint32_t, xcb_get_property_reply_t*);
+    using FXwmClientMessage = void (*)(CXWM*, xcb_client_message_event_t*);
 
     struct SEskiXdgGeriCagri {
         std::function<void(CZxdgToplevelDecorationV1*, zxdgToplevelDecorationV1Mode)> setMode;
@@ -64,9 +79,10 @@ namespace {
     std::function<void(const PHLWINDOW&, bool)> g_bildirim;
     std::vector<CFunctionHook*>                 g_kancalar;
 
-    CFunctionHook* g_hkXdgGetDeco    = nullptr;
-    CFunctionHook* g_hkKdeCreateDeco = nullptr;
-    CFunctionHook* g_hkXwmReadProp   = nullptr;
+    CFunctionHook* g_hkXdgGetDeco       = nullptr;
+    CFunctionHook* g_hkKdeCreateDeco    = nullptr;
+    CFunctionHook* g_hkXwmReadProp      = nullptr;
+    CFunctionHook* g_hkXwmClientMessage = nullptr;
 
     std::unordered_map<CXDGDecoration*, SEskiXdgGeriCagri>       g_eskiXdg;
     std::unordered_map<CServerDecorationKDE*, SEskiKdeGeriCagri> g_eskiKde;
@@ -285,9 +301,50 @@ namespace {
 
     void hkXwmReadProp(CXWM* self, SP<CXWaylandSurface> xsurf, uint32_t atom, xcb_get_property_reply_t* reply) {
         const uint32_t XID = xsurf ? xsurf->m_xID : 0;
-        rc<FXwmReadProp>(g_hkXwmReadProp->m_original)(self, std::move(xsurf), atom, reply);
+        // GCC LTO derlemesinde CXWM::readWindowData, readProp çağrısı boyunca geçici SP kontrol
+        // bloğunu önbelleğe alıp dönüşte koşulsuz azaltır; xsurf taşınırsa (std::move) çift
+        // azaltma ile CXWaylandSurface döngü ortasında yok edilir ve Hyprland çöker.
+        rc<FXwmReadProp>(g_hkXwmReadProp->m_original)(self, xsurf, atom, reply);
         if (g_etkin && XID && HYPRATOMS.contains("_MOTIF_WM_HINTS") && atom == HYPRATOMS["_MOTIF_WM_HINTS"])
             x11BildirimPlanla(XID);
+    }
+
+    void hkXwmClientMessage(CXWM* self, xcb_client_message_event_t* e) {
+        if (g_etkin && e && e->format == 32 && HYPRATOMS.contains("_NET_WM_MOVERESIZE") && e->type == HYPRATOMS["_NET_WM_MOVERESIZE"]) {
+            if (const auto W = x11PenceresiBul(e->window); W && W->mapped()) {
+                const uint32_t YON = e->data.data32[2];
+                if (YON == NET_WM_MOVERESIZE_CANCEL) {
+                    if (g_layoutManager && g_layoutManager->dragController()->target() &&
+                        g_layoutManager->dragController()->target()->window() == W)
+                        g_layoutManager->endDragTarget();
+                    return;
+                }
+                if (!g_pInputManager || !g_pInputManager->hasHeldButtons())
+                    return;
+                if (YON == NET_WM_MOVERESIZE_MOVE) {
+                    W->backend().m_events.moveRequest.emit();
+                    return;
+                }
+                using enum Desktop::View::eBackendResizeEdge;
+                std::optional<Desktop::View::eBackendResizeEdge> kenar;
+                switch (YON) {
+                    case NET_WM_MOVERESIZE_SIZE_TOPLEFT: kenar = BACKEND_RESIZE_EDGE_TOP_LEFT; break;
+                    case NET_WM_MOVERESIZE_SIZE_TOP: kenar = BACKEND_RESIZE_EDGE_TOP; break;
+                    case NET_WM_MOVERESIZE_SIZE_TOPRIGHT: kenar = BACKEND_RESIZE_EDGE_TOP_RIGHT; break;
+                    case NET_WM_MOVERESIZE_SIZE_RIGHT: kenar = BACKEND_RESIZE_EDGE_RIGHT; break;
+                    case NET_WM_MOVERESIZE_SIZE_BOTTOMRIGHT: kenar = BACKEND_RESIZE_EDGE_BOTTOM_RIGHT; break;
+                    case NET_WM_MOVERESIZE_SIZE_BOTTOM: kenar = BACKEND_RESIZE_EDGE_BOTTOM; break;
+                    case NET_WM_MOVERESIZE_SIZE_BOTTOMLEFT: kenar = BACKEND_RESIZE_EDGE_BOTTOM_LEFT; break;
+                    case NET_WM_MOVERESIZE_SIZE_LEFT: kenar = BACKEND_RESIZE_EDGE_LEFT; break;
+                    default: break;
+                }
+                if (kenar) {
+                    W->backend().m_events.resizeRequest.emit(*kenar);
+                    return;
+                }
+            }
+        }
+        rc<FXwmClientMessage>(g_hkXwmClientMessage->m_original)(self, e);
     }
 }
 
@@ -344,7 +401,8 @@ namespace Susleme {
 
         g_hkXdgGetDeco    = kancaKur(handle, "onGetDecoration", "CXDGDecorationProtocol::onGetDecoration(", rc<void*>(hkXdgGetDeco));
         g_hkKdeCreateDeco = kancaKur(handle, "createDecoration", "CServerDecorationKDEProtocol::createDecoration(", rc<void*>(hkKdeCreateDeco));
-        g_hkXwmReadProp   = kancaKur(handle, "readProp", "CXWM::readProp(", rc<void*>(hkXwmReadProp));
+        g_hkXwmReadProp      = kancaKur(handle, "readProp", "CXWM::readProp(", rc<void*>(hkXwmReadProp));
+        g_hkXwmClientMessage = kancaKur(handle, "handleClientMessage", "CXWM::handleClientMessage(", rc<void*>(hkXwmClientMessage));
 
         // Eklenti yüklendiğinde halihazırda açık pencereleri de sar, CSD isteyenleri onayla ve bildir.
         if (PROTO::xdgDecoration) {
@@ -413,7 +471,8 @@ namespace Susleme {
 
         g_hkXdgGetDeco    = nullptr;
         g_hkKdeCreateDeco = nullptr;
-        g_hkXwmReadProp   = nullptr;
+        g_hkXwmReadProp      = nullptr;
+        g_hkXwmClientMessage = nullptr;
         g_bildirim      = nullptr;
         g_handle        = nullptr;
     }
